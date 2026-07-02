@@ -1,0 +1,15 @@
+# Append this block to /etc/caddy/Caddyfile (mirrors the abicor block exactly).
+# Apply WITHOUT restarting Caddy (the host has a known systemd reload bug):
+#   caddy reload --config /etc/caddy/Caddyfile
+# Requires siemens.darth-hidious.com to already resolve to this box (A record → 178.105.5.158),
+# otherwise the ACME HTTP-01 challenge will fail.
+siemens.darth-hidious.com {
+  tls {
+    issuer acme {
+      dir https://acme-v02.api.letsencrypt.org/directory
+    }
+  }
+  # land the bare domain on the gated Siemens dashboard (the app also has a PANTA demo at /)
+  redir / /discovery
+  reverse_proxy 127.0.0.1:8130
+}

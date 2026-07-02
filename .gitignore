@@ -1,0 +1,24 @@
+/target
+*.db*
+
+# build / deps
+node_modules/
+.next/
+dist/
+
+# large models & regenerable data (keep the scripts, not the multi-GB artifacts)
+models/
+llama.cpp/
+data/*.bz2
+data/*.jsonl
+*.gguf
+*.npz
+*.bin
+*.safetensors
+
+# secrets & local state
+.env
+.env.*
+**/access_codes.json
+.DS_Store
+*.log

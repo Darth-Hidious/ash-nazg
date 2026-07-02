@@ -1,0 +1,19 @@
+[
+ {"event":"FDA approves a new coagulation-disorder therapy requiring frequent monitoring","p":0.40,
+  "chain":[{"segment":"Coagulation","sign":"+","order":1,"why":"direct rise in coagulation testing to monitor treatment"},
+   {"segment":"Cardiology","sign":"+","order":2,"why":"co-managed cardiovascular patients need added coagulation monitoring"},
+   {"segment":"Saliva","sign":"+","order":2,"why":"demand for convenient point-of-care monitoring of treated patients"},
+   {"segment":"Burden of disease","sign":"-","order":3,"why":"long-term disease burden falls if the therapy is effective"}]},
+ {"event":"Global shortage of key COVID-19 / infectious-disease antibody reagents","p":0.60,
+  "chain":[{"segment":"Coronavirus disease 2019 (COVID-19)","sign":"-","order":1,"why":"testing capacity drops as reagent supply is constrained"},
+   {"segment":"Monoclonal antibody","sign":"+","order":2,"why":"rush demand for alternative / emergency monoclonal reagents"},
+   {"segment":"Tuberculosis","sign":"-","order":2,"why":"diagnostic resources diverted from TB to the outbreak response"},
+   {"segment":"microRNA","sign":"+","order":3,"why":"research pivots to alternative infectious-disease markers"},
+   {"segment":"Veterinary medicine","sign":"+","order":3,"why":"zoonotic-disease monitoring rises as human capacity is strained"}]},
+ {"event":"Breakthrough in microRNA-based neurodegenerative-disease diagnosis","p":0.30,
+  "chain":[{"segment":"microRNA","sign":"+","order":1,"why":"direct surge in microRNA analysis reagents & services"},
+   {"segment":"Neurochemistry","sign":"+","order":1,"why":"synergistic rise in neuro biomarker diagnostics"},
+   {"segment":"Saliva","sign":"+","order":2,"why":"saliva-based microRNA neuro tests become viable"},
+   {"segment":"Cardiology","sign":"+","order":2,"why":"neuro–cardiovascular comorbidity lifts co-diagnostic demand"},
+   {"segment":"Coagulation","sign":"-","order":3,"why":"R&D resource shifts toward neurodegenerative diagnostics"}]}
+]

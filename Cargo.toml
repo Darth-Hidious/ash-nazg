@@ -1,0 +1,22 @@
+[package]
+name = "ash-nazg"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1", features = ["full"] }
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"
+gline-rs = { version = "1", features = ["coreml"] }
+orp = "0.9"
+composable = "0.9"
+reqwest = { version = "0.12", features = ["blocking", "json"] }
+urlencoding = "2"
+zip = "2"
+chrono = "0.4"
+scraper = "0.20"

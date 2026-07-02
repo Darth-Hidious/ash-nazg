@@ -1,0 +1,162 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{parskip}
+\setlist{nosep,leftmargin=1.5em,topsep=2pt}
+\definecolor{accent}{HTML}{34507A}
+\newcommand{\sect}[1]{\vspace{0.6em}\noindent{\large\bfseries\color{accent}#1}\par\vspace{0.25em}}
+\newcommand{\fig}[1]{\begin{center}\includegraphics[width=\linewidth]{fig/#1}\end{center}}
+
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Ash Nazg --- Technical \& Mathematical Deep Dive}\\[0.3em]
+{\small How it works under the hood: the idea, the math, the data model \quad$\cdot$\quad prepared 2026-06-25}
+\end{center}
+\vspace{0.4em}
+
+\sect{0. The idea (thesis)}
+Encode as much of the world as possible---heterogeneous, messy sources---into \emph{one} shared predictive
+latent space and \emph{one} graph (a JEPA-like encoder). \textbf{Then} design task-specific \emph{decoders} on
+top. The prediction we care about is closeness/structure-driven causality---how a shock or property propagates
+through who-is-near-whom---\emph{not} forecasting what trends in the news next (explicitly rejected).
+
+\textbf{Intellectual grounding (reverse snowball).} Mastrobuoni \& Patacchini, \emph{The Value of Connections}
+(2015): in a covert network a node's \textbf{closeness} strongly predicts its economic standing
+($\sim\!+1$ SD closeness $\to +\tfrac14$ to $+\tfrac34$ SD status) on a small-world graph ($\sim\!3.7$ hops).
+We invert it: seed \textbf{known-good} nodes (a bank's best clients) and recover the hidden,
+structurally-similar high-value nodes---that is the lead-gen decoder. The same fabric, run \emph{forward} from a
+shock, is the risk/exposure decoder. The moat is therefore \textbf{coverage} (map the whole economy) +
+\textbf{emergent} structure + \textbf{causal} propagation + \textbf{local}/auditable.
+\fig{architecture.pdf}
+
+\sect{1. Data model \& ontology (the extensible schema)}
+A property graph in FalkorDB. \textbf{Entities:} Firm, Company, Officer, Address, Sector, Community (emergent),
+MacroEvent, Source. \textbf{Links:} \texttt{OWNS}, \texttt{HAS\_OFFICER}, \texttt{AT\_ADDRESS},
+\texttt{IN\_SECTOR}, \texttt{IN\_COMMUNITY}, \texttt{PROPAGATES\_TO}, \texttt{WAS\_DERIVED\_FROM} (provenance).
+Properties attach to \emph{both} nodes \emph{and} relationships with no schema migration---this is where the
+calibratable coefficients live:
+\[
+\texttt{(:Firm)-[:PROPAGATES\_TO}\;\{\gamma,\ \alpha,\ \mathrm{sign},\ \mathrm{lag},\ \mathrm{conf}\}\texttt{]->(:Firm)}
+\]
+$\gamma$ = propagation/anticipation strength, $\alpha$ = edge weight, $\mathrm{sign}=\pm$ (a cost-up shock helps
+a producer, hurts a consumer), lag = delay, conf = trust. New properties ($\beta,\dots$) bolt on anytime.
+\emph{Discipline:} a property must \textbf{earn} its place by predicting an outcome, or it is dropped---cheap to
+add, expensive to validate. Provenance is structural (PROV-O): every fact is
+\texttt{(x)-[:WAS\_DERIVED\_FROM]->(:Source)}, so every output is traceable.
+
+\sect{2. Encoding --- the latent fabric}
+Each firm gets two vectors in $\mathbb{R}^{d}$ ($d=2560$) from a local model: $v_{\text{name}}$ (name/sector,
+``looks-like'') and $v_{\text{beh}}$ (its structural crowd of owners/subsidiaries/address-mates, ``acts-like'').
+Proximity is cosine similarity:
+\[
+\mathrm{sim}(i,j)=\frac{\langle v_i,\,v_j\rangle}{\lVert v_i\rVert\,\lVert v_j\rVert}.
+\]
+The latent space \emph{is} the fabric: nearness implies relationship even with \emph{no} explicit edge. An HNSW
+index gives approximate $k$-nearest-neighbours in $\sim\!O(\log N)$, so ``firms like firm $i$'' is a sublinear
+lookup over millions of nodes---the mechanism that reaches the long tail of small firms (which share no directors).
+
+\sect{3. Emergent structure --- communities}
+Build a $k$-NN similarity graph from the embeddings, then maximise modularity (Louvain) to find communities
+denser inside than out---groupings that \emph{emerge} from the data, cutting across official sector codes:
+\[
+Q=\frac{1}{2m}\sum_{ij}\Big[A_{ij}-\frac{k_i k_j}{2m}\Big]\,\delta(c_i,c_j).
+\]
+$A$ = similarity-weighted adjacency, $k_i$ = degree, $m$ = total edge weight, $\delta=1$ iff same community.
+Naive thresholded connected-components collapse into one giant blob; modularity splits the dense core into real
+communities. \emph{Implemented:} 143 communities on the local-business set.
+
+\sect{4. Lead-gen decoder --- three-proximity reverse-snowball}
+Given seed firms (good clients), rank candidates by a fusion of three \emph{distinct} proximities (not $k$-NN
+alone). \textbf{(a) close-to:} Random-Walk-with-Restart / Personalized PageRank over the structural graph
+(shared address $+$ ownership), by sparse power iteration to a fixpoint:
+\[
+r=(1-\alpha)\,s+\alpha\,P\,r,\qquad P=\text{col-normalised adjacency},\ s=\text{seeds},\ \alpha\approx0.85.
+\]
+\textbf{(b) acts-like:} cosine over the behavioural-fingerprint vectors $v_{\text{beh}}$. \textbf{(c) looks-like:}
+cosine over $v_{\text{name}}$. Fuse with each leg min-max-normalised and \textbf{coverage-adaptive} weights
+(down-weight a leg that does not apply to the seed set---small firms have no ownership):
+\[
+\mathrm{score}(c)=w_a\,\widehat{\mathrm{RWR}}(c)+w_b\,\widehat{\mathrm{beh}}(c)+w_c\,\widehat{\mathrm{lat}}(c),
+\qquad w_\ell \propto \text{fraction of seeds leg }\ell\text{ applies to}.
+\]
+Hub-reweighting drops over-connected hubs (common-name directors, mass-registration addresses).
+\fig{leadgen.pdf}
+\textbf{Benchmark (leakage-free, held-out, 29 real German corporate-group cohorts):} three-proximity beats a
+name-similarity baseline; on structure-poor (pure-sector) cohorts it matches the baseline (graceful, never worse).
+\begin{center}\includegraphics[width=0.62\linewidth]{fig/benchmark.pdf}\end{center}
+
+\sect{5. Causal genes \& the cascade (risk/exposure decoder)}
+A \textbf{causal gene} is a small, inspectable, mutable unit of causal structure (an edge-rule: shock to
+commodity $C$ hits cluster $X$, signed, lagged, strength $\alpha$; or a clustering lens). A local LLM
+\emph{generates} candidate genes from priors $+$ news; data \emph{calibrates} them (generator/selector). A gene
+is a flagged \emph{prior} until an outcome confirms it. Propagation is a signed, time-delayed, saturating
+diffusion on the graph:
+\[
+x_i(t{+}1)=d\,x_i(t)+\operatorname{clip}\!\Big(\textstyle\sum_j w_{ij}\,x_j(t-\tau_{ij})\Big)+s_i(t),
+\]
+$w_{ij}$ = signed transfer ($\gamma$), $\tau_{ij}$ = per-edge lag, $\operatorname{clip}$ = saturation, $d$ =
+decay; buffers (inventory) are leaky integrators with a threshold---they absorb a shock then release it, giving
+both delay and the tipping point. The linear v0 is exactly Leontief input--output propagation:
+\[
+\text{exposure}=(I-A)^{-1}s=\sum_{k\ge0}A^{k}s,\qquad \rho(A)<1\ \text{(spectral radius / branching ratio: stability)}.
+\]
+The output is \emph{probabilistic}: a shock event $e$ has a market-priced probability $P(e)$ (prediction markets,
+where they exist), so the expected exposure is
+\[
+\mathbb{E}[\mathrm{impact}_i]=\sum_e P(e)\,\mathrm{effect}(e\to i\mid \text{genes}).
+\]
+\textbf{Two clocks.} \emph{Fast:} simulate $x(t)$ on current parameters---cheap, live, sparse, no learning.
+\emph{Slow:} learn $\theta=\{w_{ij},\gamma,\alpha,\text{kernels}\}$ from a client's \textbf{outcome} data by
+gradient descent on a differentiable (JAX) implementation:
+\[
+\theta^\star=\arg\min_{\theta}\ \sum_t \mathcal{L}\big(f_\theta(\text{shock}_t),\ y_t\big).
+\]
+Until that outcome stream exists, $\theta$ are transparent priors (the LLM $+$ the input--output table).
+\fig{cascade.pdf}
+
+\sect{6. Implemented vs designed (honest)}
+\begin{itemize}
+\item \textbf{Implemented \& verified on real German data:} the substrate (5{,}305{,}330 companies,
+1{,}996{,}310 officers, 949{,}108 addresses $+$ GLEIF firms $+$ local businesses); embeddings $+$ cosine $k$-NN;
+Louvain communities; three-proximity lead-gen $+$ coverage-adaptive fusion $+$ the 29-cohort benchmark; national
+structural lead-gen; SME emergent-cluster lead-gen; v0 cascade (LLM-prior genes $+$ latent landing $+$ market
+$P\times$ effect); structural provenance; the 29-event prediction-market macro-prior layer.
+\item \textbf{Designed / next:} full dynamic cascade (explicit buffers/lags/saturation) with a real input--output
+matrix replacing the LLM-prior magnitudes; national-scale embeddings $+$ clustering; supply-chain/product
+enrichment; JAX-learned calibration of $\theta$ (gated on client outcome data).
+\end{itemize}
+
+\sect{7. How we differ (Palantir / Databricks / credit bureaus)}
+\begin{itemize}
+\item \textbf{Credit bureaus} (Schufa, Creditreform): static records $+$ scores. We provide a connected,
+emergent, causal graph.
+\item \textbf{Databricks:} a generic lakehouse/ML platform---no domain ontology, no pre-mapped world, no causal
+layer. We can run \emph{on} it; not a competitor.
+\item \textbf{Palantir:} an ontology platform you bring your data to and \emph{hand-model}; it queries the
+present. We (1) arrive with the world already mapped, (2) our ontology is \emph{emergent} (communities $+$
+LLM-generated genes, including links nobody declared), (3) propagate shocks \emph{forward} (anticipation, not a
+query), (4) run local $+$ open $+$ auditable at $\sim$EUR 50/mo vs.\ enterprise $+$ cloud $+$ consulting.
+\item \textbf{Honest:} Palantir's operational/governance maturity and enterprise scale are far ahead. We are a
+focused intelligence \emph{engine}---we win on coverage, emergent $+$ causal structure, on-prem privacy, and cost.
+\end{itemize}
+
+\sect{8. Deployment, packaging, privacy}
+Runs entirely on-premises on open models---no data leaves the client (decisive under GDPR / banking secrecy).
+Single staged entry point (\texttt{pipeline.sh}: ingest / encode / structure / genes / leadgen / cascade / eval).
+Next packaging step is a \texttt{docker-compose} (FalkorDB $+$ model sidecars $+$ pipeline) for a single
+RAM-heavy server ($\sim$EUR 50/mo); client production runs on the client's own infrastructure.
+
+\sect{9. Honest limitations}
+\begin{itemize}
+\item LLM-generated causal relationships are inspectable \emph{priors}, not verified causality, until calibrated.
+\item Register sector tags are name-inferred (a transparent proxy); officer-name links need entity resolution
+before being trusted (common names over-link).
+\item Cascade magnitudes are priors until calibrated; all outputs are probabilistic with \emph{visible}
+uncertainty---no false precision (a standing rule).
+\end{itemize}
+
+\end{document}

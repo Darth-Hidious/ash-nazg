@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Latent Firm Fabric — preview for PANTA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper: oklch(0.982 0.008 85); --paper-2: oklch(0.962 0.011 84); --card: oklch(0.995 0.006 86);
+  --ink: oklch(0.255 0.016 65); --ink-soft: oklch(0.46 0.016 65); --ink-faint: oklch(0.62 0.013 70);
+  --line: oklch(0.88 0.012 80); --line-soft: oklch(0.925 0.01 82);
+  --accent: oklch(0.47 0.066 195); --accent-deep: oklch(0.38 0.06 196);
+  --neg: oklch(0.55 0.15 28); --pos: oklch(0.52 0.1 150);
+  --shadow: 0 1px 2px oklch(0.4 0.02 70 / 0.06), 0 8px 24px oklch(0.4 0.02 70 / 0.05);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{background:var(--paper);color:var(--ink);font-family:"Archivo",sans-serif;font-size:15px;line-height:1.5;
+  font-feature-settings:"tnum" 1;padding:clamp(1rem,3vw,2.4rem)}
+.wrap{max-width:1320px;margin:0 auto}
+.topline{height:3px;background:var(--accent);width:64px;margin-bottom:1.3rem;border-radius:2px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:2rem;flex-wrap:wrap;margin-bottom:1.6rem}
+.brand h1{font-family:"Fraunces",serif;font-weight:500;font-size:clamp(1.5rem,3.4vw,2.15rem);letter-spacing:-0.01em;line-height:1.05}
+.brand .tag{font-family:"Fraunces",serif;font-style:italic;color:var(--ink-soft);font-size:1.02rem;margin-top:.35rem}
+.brand .sub{color:var(--ink-faint);font-size:.8rem;margin-top:.5rem;letter-spacing:.02em;text-transform:uppercase;font-weight:600}
+.forwhom{text-align:right;font-size:.84rem;color:var(--ink-soft);line-height:1.6}
+.forwhom b{color:var(--ink);font-weight:600}
+.controls{display:flex;gap:1.4rem;align-items:center;flex-wrap:wrap;margin-bottom:.9rem;padding:.7rem .9rem;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.seg{display:inline-flex;background:var(--paper-2);border:1px solid var(--line);border-radius:9px;padding:3px}
+.seg button{border:0;background:transparent;font:inherit;font-size:.86rem;font-weight:600;color:var(--ink-soft);padding:.35rem .8rem;border-radius:7px;cursor:pointer;transition:.2s}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-faint);font-weight:700;margin-right:-.7rem}
+select{font:inherit;font-size:.86rem;padding:.4rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.hint{margin-left:auto;font-size:.8rem;color:var(--ink-faint)}
+.stage{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+svg{display:block;width:100%;height:auto;cursor:grab}
+svg:active{cursor:grabbing}
+.node{cursor:pointer}
+.legend{position:absolute;top:12px;left:12px;background:oklch(1 0 0 / .82);backdrop-filter:blur(4px);border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem;font-size:.76rem;max-width:230px}
+.legend h3{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-faint);margin-bottom:.4rem}
+.legend .row{display:flex;align-items:center;gap:.45rem;margin-bottom:.22rem;color:var(--ink-soft)}
+.legend .dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--paper);font-size:.78rem;padding:.3rem .5rem;border-radius:6px;opacity:0;transition:opacity .1s;white-space:nowrap;transform:translate(-50%,-140%)}
+.foot{margin-top:1rem;display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:780px){.foot{grid-template-columns:1fr}}
+.foot .box{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:.9rem 1rem;font-size:.86rem;color:var(--ink-soft)}
+.foot .box b{color:var(--ink)}
+.stat{display:flex;gap:1.6rem;flex-wrap:wrap;margin-bottom:1.1rem}
+.stat .s .n{font-family:"Fraunces",serif;font-size:1.5rem;font-weight:500;color:var(--accent-deep)}
+.stat .s .l{font-size:.74rem;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+#loading{padding:4rem;text-align:center;color:var(--ink-faint)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topline"></div>
+  <header>
+    <div class="brand">
+      <h1>Latent Firm Fabric</h1>
+      <div class="tag">firms placed by what they actually do — and how a shock ripples to each</div>
+      <div class="sub">working preview · StartMiUp · AI for Mittelhessen</div>
+    </div>
+    <div class="forwhom">prepared for <b>PANTA</b><br>Shaun Buhre<br>German operating register · on-prem embeddings</div>
+  </header>
+
+  <div class="stat" id="stat"></div>
+
+  <div class="controls">
+    <span class="lbl">Lens</span>
+    <div class="seg" id="lens">
+      <button data-lens="activity" aria-pressed="true">What they do</button>
+      <button data-lens="exposure" aria-pressed="false">Causal exposure</button>
+    </div>
+    <span class="lbl" id="scnLbl" style="display:none">Shock</span>
+    <select id="scn" style="display:none"></select>
+    <span class="hint">scroll to zoom · drag to pan · hover a firm</span>
+  </div>
+
+  <div class="stage">
+    <div id="loading">building the latent fabric…</div>
+    <svg id="svg" viewBox="0 0 1200 780" style="display:none"></svg>
+    <div class="legend" id="legend" style="display:none"></div>
+    <div class="tip" id="tip"></div>
+  </div>
+
+  <div class="foot">
+    <div class="box"><b>What you're seeing.</b> Every dot is a real operating firm from the German register, positioned so that firms doing the <b>same thing</b> sit together — bakeries near bakeries, machine-builders near machine-builders. The clusters <b>emerge from the embeddings</b>, not from sector codes. No shared-director or address links here; this is the <i>activity</i> fabric.</div>
+    <div class="box" id="footExp"><b>Causal exposure.</b> Pick a shock and the same firms recolour by how it hits them — a gas-price spike lifts energy and squeezes machinery and automotive, from the <i>same</i> event, propagated one hop through the fabric. Magnitudes are priors; on a real index they're fitted to observed outcomes. Runs on-premises, every step traceable.</div>
+  </div>
+</div>
+
+<script>
+const VW=1200, VH=780;
+// scenario -> per-sector effect prior (-1..+1). LLM draws the map (sign/direction); on a real book the magnitudes are fitted.
+const SCN = [
+  {id:"gas", label:"European natural-gas price spike (41%)", eff:{energy:.85,"waste & recycling":.15,machinery:-.6,automotive:-.55,"food & hospitality":-.45,logistics:-.35,construction:-.3,"trade & retail":-.25,"real estate":-.2,technology:-.15,healthcare:-.1}},
+  {id:"taiwan", label:"China–Taiwan conflict escalation (51%)", eff:{energy:.3,"waste & recycling":.15,technology:-.7,automotive:-.6,machinery:-.55,logistics:-.5,"trade & retail":-.4,healthcare:-.1}},
+  {id:"minerals", label:"Critical-minerals export curbs (32%)", eff:{"waste & recycling":.55,energy:-.2,automotive:-.7,machinery:-.6,technology:-.6,construction:-.25,"trade & retail":-.2}},
+  {id:"ecb", label:"ECB higher-for-longer (36%)", eff:{"tax advisory":.15,legal:.1,"real estate":-.75,construction:-.6,automotive:-.4,"trade & retail":-.3,technology:-.25,machinery:-.2}},
+];
+const clusterColor = i => `oklch(0.62 0.11 ${(i*47)%360})`;
+const expColor = v => v>=0 ? `oklch(${0.72-0.2*Math.min(1,v)} 0.13 150)` : `oklch(${0.72-0.2*Math.min(1,-v)} 0.15 28)`;
+
+let G=null, lens="activity", scnIdx=0, view={k:1,x:0,y:0}, exposure={};
+const svg=document.getElementById("svg"), tip=document.getElementById("tip");
+
+fetch("./panta_graph.json").then(r=>r.json()).then(g=>{ G=g; boot(); })
+  .catch(()=>{ document.getElementById("loading").textContent="graph data not ready yet — refresh in a moment."; });
+
+function boot(){
+  document.getElementById("loading").style.display="none";
+  svg.style.display="block"; document.getElementById("legend").style.display="block";
+  // cluster labels = dominant sector in each community
+  const bySec={}, byCom={};
+  for(const n of G.nodes){ (byCom[n.community]??=[]).push(n.sector); }
+  G.clabel={}; for(const c in byCom){ const cnt={}; byCom[c].forEach(s=>cnt[s]=(cnt[s]||0)+1); G.clabel[c]=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0]; }
+  G.meta=Object.fromEntries(G.nodes.map(n=>[n.id,n]));
+  document.getElementById("stat").innerHTML =
+    `<div class="s"><div class="n">${G.nodes.length.toLocaleString()}</div><div class="l">operating firms</div></div>`+
+    `<div class="s"><div class="n">${G.communities}</div><div class="l">emergent clusters</div></div>`+
+    `<div class="s"><div class="n">${G.edges.length.toLocaleString()}</div><div class="l">latent links</div></div>`+
+    `<div class="s"><div class="n">${(G.totals.companies/1e6).toFixed(1)}M</div><div class="l">in the full register</div></div>`;
+  const sel=document.getElementById("scn"); SCN.forEach((s,i)=>{const o=document.createElement("option");o.value=i;o.textContent=s.label;sel.appendChild(o);});
+  sel.onchange=e=>{scnIdx=+e.target.value; computeExposure(); render();};
+  document.querySelectorAll("#lens button").forEach(b=>b.onclick=()=>{
+    lens=b.dataset.lens; document.querySelectorAll("#lens button").forEach(x=>x.setAttribute("aria-pressed", x===b));
+    const show = lens==="exposure"; document.getElementById("scn").style.display=show?"":"none"; document.getElementById("scnLbl").style.display=show?"":"none";
+    if(show) computeExposure(); render();
+  });
+  wireZoom(); render();
+}
+
+// 1-hop propagation through the latent fabric
+function computeExposure(){
+  const eff=SCN[scnIdx].eff, base={};
+  for(const n of G.nodes) base[n.id]=eff[n.sector]||0;
+  const nb={}; for(const e of G.edges){ (nb[e.s]??=[]).push(e.t); (nb[e.t]??=[]).push(e.s); }
+  exposure={};
+  for(const n of G.nodes){ const ns=nb[n.id]||[]; const avg=ns.length? ns.reduce((a,m)=>a+(base[m]||0),0)/ns.length : 0; exposure[n.id]=Math.max(-1,Math.min(1, base[n.id]*0.7+avg*0.3)); }
+}
+
+function wireZoom(){
+  svg.addEventListener("wheel",e=>{e.preventDefault();const r=svg.getBoundingClientRect();const mx=(e.clientX-r.left)/r.width*VW,my=(e.clientY-r.top)/r.height*VH;const k2=Math.min(9,Math.max(0.7,view.k*(e.deltaY<0?1.12:0.89)));view.x=mx-(mx-view.x)*(k2/view.k);view.y=my-(my-view.y)*(k2/view.k);view.k=k2;render();},{passive:false});
+  let drag=null;
+  svg.addEventListener("pointerdown",e=>drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y});
+  svg.addEventListener("pointermove",e=>{if(!drag)return;const r=svg.getBoundingClientRect();view.x=drag.vx+(e.clientX-drag.x)*(VW/r.width);view.y=drag.vy+(e.clientY-drag.y)*(VH/r.height);render();});
+  addEventListener("pointerup",()=>drag=null);
+}
+
+function render(){
+  const inv=1/view.k, showEdges=view.k>=1.3, showLbl=view.k>=2.2;
+  let s=`<g transform="translate(${view.x} ${view.y}) scale(${view.k})">`;
+  if(showEdges){ for(const e of G.edges){ const a=G.meta[e.s],b=G.meta[e.t]; if(a&&b) s+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="oklch(0.8 0.01 80)" stroke-width="${0.4*inv}" stroke-opacity="0.4"/>`; } }
+  for(const n of G.nodes){ const r=(2.4+Math.sqrt(n.deg)*0.55);
+    const fill = lens==="exposure" ? expColor(exposure[n.id]||0) : clusterColor(n.community);
+    s+=`<circle class="node" cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" opacity="0.86" data-id="${n.id}"/>`; }
+  // cluster labels at centroids
+  const cen={}; for(const n of G.nodes){ (cen[n.community]??={x:0,y:0,n:0}); cen[n.community].x+=n.x;cen[n.community].y+=n.y;cen[n.community].n++; }
+  if(lens==="activity") for(const c in cen){ if(cen[c].n<14)continue; s+=`<text x="${cen[c].x/cen[c].n}" y="${cen[c].y/cen[c].n}" text-anchor="middle" font-size="${13*inv}" font-weight="600" fill="oklch(0.35 0.02 70)" opacity="0.82" style="pointer-events:none">${G.clabel[c]}</text>`; }
+  s+=`</g>`; svg.innerHTML=s;
+  svg.querySelectorAll(".node").forEach(c=>{ c.onmouseenter=ev=>{const n=G.meta[c.dataset.id];const r=svg.getBoundingClientRect();tip.style.left=(ev.clientX-r.left)+"px";tip.style.top=(ev.clientY-r.top)+"px";tip.style.opacity=1;tip.textContent = lens==="exposure" ? `${n.label} · ${n.sector} · ${(exposure[n.id]>=0?"+":"")}${(exposure[n.id]||0).toFixed(2)}` : `${n.label} · ${n.sector}`;}; c.onmouseleave=()=>tip.style.opacity=0; });
+  renderLegend();
+}
+function renderLegend(){
+  const L=document.getElementById("legend");
+  if(lens==="exposure"){ L.innerHTML=`<h3>${SCN[scnIdx].label.replace(/ \(\d+%\)/,"")}</h3>`+
+    `<div class="row"><span class="dot" style="background:${expColor(.8)}"></span>demand / value rises</div>`+
+    `<div class="row"><span class="dot" style="background:${expColor(-.8)}"></span>demand / value falls</div>`+
+    `<div class="row" style="margin-top:.35rem;color:var(--ink-faint)">signed, one-hop propagation · priors</div>`; }
+  else { const items=Object.entries(G.clabel).slice(0,10); L.innerHTML=`<h3>Emergent clusters</h3>`+
+    items.map(([c,lab])=>`<div class="row"><span class="dot" style="background:${clusterColor(c)}"></span>${lab}</div>`).join(""); }
+}
+</script>
+</body>
+</html>

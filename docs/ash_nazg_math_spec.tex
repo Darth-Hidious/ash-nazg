@@ -1,0 +1,685 @@
+\documentclass[11pt,a4paper]{scrartcl}
+
+% ---------- packages ----------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage[hidelinks,colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+\usepackage{xcolor}
+
+% ---------- theorem environments ----------
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+% ---------- status macros ----------
+\definecolor{builtgreen}{RGB}{20,110,40}
+\definecolor{designblue}{RGB}{30,70,150}
+\newcommand{\BUILT}{\textcolor{builtgreen}{\textbf{[BUILT]}}}
+\newcommand{\DESIGNED}{\textcolor{designblue}{\textbf{[DESIGNED]}}}
+
+% ---------- math shortcuts ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\inner}[2]{\langle #1, #2 \rangle}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\sgn}{sgn}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+% ---------- title ----------
+\title{\textbf{Ash Nazg}\\[0.2em]
+\large A Causal-Intelligence Engine for Economic Lead Generation:\\ Mathematical Specification}
+\subtitle{Prepared for combined technical (quantitative) and executive review}
+\date{24 June 2026}
+\author{}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2.5cm}
+{\Huge\bfseries Ash Nazg\par}
+\vspace{0.8cm}
+{\LARGE A Causal-Intelligence Engine for\\[0.3em] Economic Lead Generation\par}
+\vspace{0.6cm}
+{\Large\itshape Mathematical Specification\par}
+\vspace{2.0cm}
+{\large Prepared for combined technical (quantitative) and\\[0.2em] executive review by a Hessian banking partner\par}
+\vspace{2.0cm}
+\begin{tabular}{rl}
+\textbf{Document class:} & Technical specification \\[0.3em]
+\textbf{Date:} & 24 June 2026 \\[0.3em]
+\textbf{Status:} & Components marked \BUILT\ or \DESIGNED\ throughout \\
+\end{tabular}
+\vfill
+{\small This document specifies mathematics and methodology only. It contains \emph{no} measured
+performance figures: where empirical evidence would normally appear, the planned validation
+methodology is described instead. All reported system scale is live-queried and dated.\par}
+\vspace{1cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+\section{Executive Summary}
+% ============================================================
+
+Banks decide \emph{whom to call} largely from lagging indicators: a firm appears on a prospect
+list after it has already grown, borrowed, or made news. By then the opportunity is contested.
+\textbf{Ash Nazg} is a fully local, open-model intelligence engine that turns the public record of
+economic events into a forward-looking, traceable ranking of which local businesses to approach
+\emph{now}.
+
+The engine continuously reads the world's news, extracts the entities and relationships it
+contains, and assembles them into a directed, time-stamped knowledge graph in which every fact
+carries its source. On top of that graph it computes a single number per candidate firm, the
+\textbf{$\gamma$ (gamma) score}: an estimate of how strongly a current economic shock --- a plant
+closure, a supplier disruption, a regional investment, a regulatory change --- is propagating
+\emph{toward} that firm through its economic neighbourhood. Firms are ranked by $\gamma$ in
+descending order, and each one is delivered to a loan officer together with the strongest causal
+path that produced its score: a literal ``why call them'' sentence backed by source provenance.
+
+The value proposition for the bank is direct. The target universe is local firms drawn from the
+German company registry. For each firm $b$, $\gamma_b$ answers: \emph{given everything happening in
+the regional economy this week, how much of it is structurally headed toward this firm?} A high
+$\gamma_b$ means the engine detected an economic ripple passing through the firm's cluster and that
+the firm's position in the network makes it a timely target. The deliverable is a ranked,
+explainable prospect list --- not an automated decision.
+
+Two points of intellectual honesty frame everything that follows. First, $\gamma$ is a
+\textbf{prospecting / marketing signal} that selects whom to contact; it is explicitly \emph{not}
+an automated credit decision, which keeps it outside BaFin credit-model scrutiny and the scope of
+automated decision-making under the GDPR. Second, the engine has a \emph{built} core running today
+(news ingestion, extraction, the graph, dual entity embeddings, and a bounded $\gamma$ propagation)
+and a \emph{designed} forward layer (a learned dynamic point-process model and a graph neural
+compressor) that is specified but not yet trained or deployed. Every component in this document is
+labelled \BUILT\ or \DESIGNED\ so the reader always knows which is which.
+
+% ============================================================
+\section{System Architecture}
+% ============================================================
+
+Ash Nazg is a fully-local stack: a Rust core (Axum HTTP service) over FalkorDB (a property-graph
+database with built-in HNSW vector indexing), with local open-model sidecars for extraction and
+embedding. It is \emph{always-on}: a set of \texttt{launchd}-supervised, self-healing daemons --- a
+news firehose, an entity-embedding daemon, and a behavioural-fingerprint daemon --- run
+continuously, each incremental and fault-tolerant (a database or model-server hiccup is logged and
+retried, never fatal). No data leaves the machine.
+
+The pipeline is five layers, L1 through L5. Figure~\ref{fig:pipeline} shows the flow.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.55cm and 1.1cm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=1.15cm,
+              text width=2.95cm, font=\small, thick},
+  built/.style={box, draw=builtgreen, fill=builtgreen!6},
+  design/.style={box, draw=designblue, fill=designblue!6},
+  arr/.style={-{Stealth[length=2.4mm]}, thick}
+]
+\node[built] (l1) {\textbf{L1 Ingestion}\\GDELT news firehose\\\footnotesize +\,German/EU sources};
+\node[built, right=of l1] (l2) {\textbf{L2 Extraction}\\GLiNER NER+RE\\\footnotesize grounding gate};
+\node[built, right=of l2] (l3) {\textbf{L3 Graph}\\bitemporal, weighted\\\footnotesize PROV-O provenance};
+\node[built, below=1.1cm of l2] (lat) {\textbf{Latent maps}\\Qwen3 embeddings\\\footnotesize name + behaviour};
+\node[design, below=1.1cm of l3] (l4) {\textbf{L4 Compression}\\temporal GNN\\\footnotesize link pred. + readout};
+\node[design, right=of l4] (l5) {\textbf{L5 Output}\\$\gamma$ score\\\footnotesize ranked, traceable};
+
+\draw[arr] (l1) -- (l2);
+\draw[arr] (l2) -- (l3);
+\draw[arr] (l3.south) -- (l4.north);
+\draw[arr] (l2.south) -- (lat.north);
+\draw[arr] (lat) -- (l4);
+\draw[arr] (l4) -- (l5);
+\draw[arr] (l3.east) to[out=0,in=90] (l5.north);
+\end{tikzpicture}
+\caption{The five-layer pipeline. Green = \BUILT\ (running today); blue = \DESIGNED\ (specified,
+not yet trained/deployed). The $\gamma$ layer (L5) exists today in a bounded v0 form and is
+\DESIGNED\ in its principled dynamic-process form.}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.2em]
+\item \textbf{L1 Ingestion} --- acquires unstructured text and structured economic data.
+\item \textbf{L2 Extraction} --- turns text into entities and relations, grounded to source spans.
+\item \textbf{L3 Graph / Ontology} --- a directed, confidence-weighted, bitemporal graph with PROV-O provenance.
+\item \textbf{Latent maps} --- two complementary vector embeddings per entity (semantic name, behavioural fingerprint).
+\item \textbf{L4 Compression} --- a temporal-neighbourhood GNN compressing perturbed neighbourhoods into vectors.
+\item \textbf{L5 Output} --- the $\gamma$ score: a forward-looking, traceable lead-generation signal.
+\end{itemize}
+
+% ============================================================
+\section{Layer 1 --- Ingestion}
+% ============================================================
+
+\paragraph{Running today \BUILT\ (news).} The engine ingests the GDELT bulk news firehose. A
+supervised daemon polls GDELT's update feed every 15-minute slot, takes the article links for the
+most recently \emph{completed} slot (walking back past slots still uploading), fetches each page,
+and extracts a clean text snippet (title plus meta-description, paywall-tolerant). On the order of
+$150$ article links are processed per slot, continuously. Each article's publication timestamp is
+carried through as world (valid) time. GDELT is used only as a free, unlimited \emph{link} source;
+the entities and relations come from our own extractor (Section~\ref{sec:extraction}), not from
+GDELT's pre-made lists.
+
+\paragraph{The bank build adds \DESIGNED.} For the banking use case the ingestion set is extended
+with sources that define and contextualise the local target universe:
+\begin{itemize}[leftmargin=1.4em,itemsep=0.15em]
+\item \textbf{Local / regional news} --- Hessian and German outlets.
+\item \textbf{German + EU economic data} --- Destatis (Federal Statistical Office), Deutsche
+      Bundesbank, the European Central Bank, Eurostat, and Hessen regional statistics.
+\item \textbf{Company registry} --- Handelsregister / Unternehmensregister / Bundesanzeiger, used
+      to enumerate the local-business target universe.
+\item \textbf{The bank's internal data} --- transactions, balances, and loan histories, ingested
+      only post-engagement and under the bank's governance.
+\end{itemize}
+Each ingestion mechanism is a registered, schema-described module; different customers attach
+different mechanisms to the same core. Economic time series are \emph{not} consumed raw: they are
+encoded by a dedicated temporal encoder (Section~\ref{sec:unification}).
+
+% ============================================================
+\section{Layer 2 --- Extraction}
+\label{sec:extraction}
+% ============================================================
+
+Extraction is \BUILT. Article text is processed in-process by \textbf{GLiNER}, a single
+encoder-based model that performs both named-entity recognition (NER) and relation extraction (RE)
+under one set of weights. Crucially, the extractor only identifies \emph{entities} and
+\emph{relations between them} (e.g.\ ``Company~A supplies Company~B''); it does \emph{not} classify
+firms as good or bad and does \emph{not} score sentiment. It produces structure, not judgement.
+
+\paragraph{Formal description.} Given a document $d$ with token sequence
+$\mathbf{t}=(t_1,\dots,t_L)$ and a label set $\mathcal{C}$ (e.g.\ \texttt{company},
+\texttt{organization}, \texttt{person}, \texttt{location}, \texttt{facility}, \texttt{product},
+\texttt{event}, \texttt{government agency}), the NER stage emits spans
+\[
+\mathcal{S}(d)=\bigl\{(s_m,\,c_m,\,p_m)\bigr\}_{m},\qquad
+s_m=t_{i_m:j_m},\;\; c_m\in\mathcal{C},\;\; p_m=\Pr(c_m\mid s_m,d)\in[0,1],
+\]
+where $s_m$ is the surface string of the $m$-th span, $c_m$ its predicted class, and $p_m$ the
+model's probability. The RE stage, over a relation schema
+$\mathcal{R}=\{\text{supplies}, \text{owns}, \text{partners with}, \text{located in},$
+$\text{affects}, \text{disrupts}, \text{acquired}, \text{competes with}\}$, emits candidate triples
+\[
+\mathcal{T}(d)=\bigl\{(\text{subj},\,r,\,\text{obj},\,q)\bigr\},\qquad
+r\in\mathcal{R},\;\; q=\Pr(r\mid \text{subj},\text{obj},d)\in[0,1].
+\]
+
+\paragraph{The grounding gate.} Two filters enforce that the graph reflects the source text and
+not the model's priors. (i) An entity span is admitted only if its surface string literally occurs
+in the source document:
+\[
+\text{accept } s_m \iff s_m \subseteq_{\text{substr}} \mathrm{text}(d).
+\]
+Spans failing this test are rejected (and counted). (ii) A relation is admitted only if it clears a
+confidence threshold \emph{and} both endpoints are grounded:
+\[
+\text{accept } (\text{subj},r,\text{obj}) \iff
+q \ge \tau \;\wedge\; \text{subj}\subseteq_{\text{substr}}\mathrm{text}(d)
+\;\wedge\; \text{obj}\subseteq_{\text{substr}}\mathrm{text}(d),
+\qquad \tau = 0.60 .
+\]
+The threshold $\tau=0.60$ is the value used by the running system. Admitted relations are written as
+\emph{candidate} edges, retaining $q$ as the edge confidence; this preserves the distinction between
+a stated fact and a high-confidence-but-derived link.
+
+% ============================================================
+\section{Layer: Latent Representations and Multimodal Unification}
+\label{sec:unification}
+% ============================================================
+
+\subsection{Two embedding maps \BUILT}
+
+Every entity is given a position on a ``meaning map'' so that relatedness becomes geometric
+proximity. Each entity is embedded with a local \textbf{Qwen3-Embedding-4B} model into
+$x\in\R^{D}$ with $D=2560$. The engine maintains \emph{two} complementary spaces.
+
+\paragraph{(i) Name embedding $e_{\text{name}}$.} The entity's name is embedded directly,
+capturing semantic identity. This is what relates ``Siemens AG'' to ``Siemens'' by meaning.
+
+\paragraph{(ii) Behavioural fingerprint $e_{\text{behav}}$.} For each entity $v$ we form the
+multiset of its observed neighbours --- the entities it is linked to and the entities it co-occurs
+with in documents --- and render that crowd as text, e.g.\ ``\,$v$. Appears alongside: $A$, $B$,
+$C$, \dots\,'', then embed \emph{that} string:
+\[
+e_{\text{behav}}(v) = f_{\text{emb}}\!\Bigl(\,\textsc{render}\bigl(\,\mathcal{N}(v)\,\bigr)\Bigr),
+\qquad
+\mathcal{N}(v) = \{\,u : (v,u)\in E \ \text{or} \ u \text{ co-occurs with } v\,\}.
+\]
+The rationale is robustness to distribution shift: $e_{\text{behav}}$ is built from \emph{observed
+structure in our own graph}, not from the embedding model's training knowledge, so it produces a
+meaningful position even for entities the model has never seen (a newly-incorporated local firm,
+say). This is the key property for a system whose universe is small and local. A periodic
+full-refresh pass repairs drift as an entity's neighbourhood grows.
+
+\paragraph{Similarity and search.} Relatedness is cosine similarity,
+\[
+\mathrm{sim}(u,v)=\frac{\inner{e(u)}{e(v)}}{\norm{e(u)}\,\norm{e(v)}}\in[-1,1],
+\]
+indexed for fast approximate nearest-neighbour (ANN) retrieval by an HNSW (Hierarchical Navigable
+Small World) index inside FalkorDB, with one index per embedding type.
+
+\paragraph{Entity resolution as vicinity, not merge.} Crucially, ``the same entity'' is treated as
+\emph{nearest-neighbour vicinity}, not a destructive hard-merge: nodes are never collapsed in the
+store. Two surface forms that denote the same firm sit close in vector space and can be reconciled
+\emph{at query time}; the underlying nodes and their distinct provenance are preserved. This is
+non-destructive and reversible, which matters for auditability.
+
+\subsection{Multimodal latent unification \DESIGNED}
+
+The banking build spans four modalities,
+\[
+m \in \mathcal{M} = \{\,\text{text entities},\ \text{economic time-series},\ \text{bank tabular features},\ \text{registry firms}\,\}.
+\]
+Each modality has its own encoder $f_m$ that maps its native input into \emph{one shared}
+$d$-dimensional latent space:
+\[
+f_m : \mathcal{X}_m \longrightarrow \R^{d}, \qquad z = f_m(x), \quad x\in\mathcal{X}_m .
+\]
+The economic-time-series encoder $f_{\text{econ}}$ is a state-space (SSM / Mamba-style) sequence
+model: for an input series $u_{1:T}$ it carries a hidden state $h$ through a linear recurrence
+\[
+h_t = \bar{A}\,h_{t-1} + \bar{B}\,u_t, \qquad y_t = C\,h_t, \qquad z_{\text{econ}} = g(y_{1:T}),
+\]
+with $(\bar A,\bar B,C)$ the (input-dependent, discretised) SSM parameters and $g$ a pooling
+readout. This is why economic data is never ingested raw --- it enters as a learned latent.
+
+\paragraph{Alignment objective.} The encoders are trained so that semantically related cross-modal
+items lie close, via a contrastive / joint-embedding (JEPA-style) loss. For a batch of $N$ aligned
+pairs $\{(x_i, x_i^+)\}$ drawn across modalities, with $z_i=f_{m}(x_i)$ and
+$z_i^+=f_{m'}(x_i^+)$ and temperature $\theta>0$,
+\[
+\mathcal{L}_{\text{align}}
+= -\frac{1}{N}\sum_{i=1}^{N}
+\log\frac{\exp\!\bigl(\mathrm{sim}(z_i,z_i^+)/\theta\bigr)}
+{\sum_{j=1}^{N}\exp\!\bigl(\mathrm{sim}(z_i,z_j^+)/\theta\bigr)} .
+\]
+The result is that \emph{every} graph node --- whether it originated as a news entity, an economic
+series, a bank feature row, or a registry firm --- carries a unified embedding $z\in\R^d$. The GNN,
+the $\gamma$ propagation, and link prediction then operate uniformly across all modalities on a
+common geometry. This is the joint-embedding-predictive philosophy (I-JEPA, V-JEPA\,2, LeJEPA)
+applied multimodally. We state plainly that this requires training the per-modality encoders and the
+alignment objective; it is \DESIGNED, not yet trained.
+
+% ============================================================
+\section{Layer 3 --- Graph and Provenance}
+% ============================================================
+
+The knowledge store is \BUILT: a directed, confidence-weighted, \textbf{bitemporal} property graph
+in FalkorDB.
+
+\paragraph{Graph object.} Let $G=(V,E)$ be the directed graph with node set $V$ and edge set
+$E\subseteq V\times V$. Each edge $(u,v)\in E$ carries a relation label $r_{uv}\in\mathcal{R}$ and a
+confidence weight $w_{uv}\in[0,1]$ (the extractor probability $q$, clamped). When several parallel
+edges connect the same pair after duplicate collapse, they are reduced by the maximum confidence,
+$w_{uv}=\max_k q_k$. The weighted adjacency matrix $W\in\R^{n\times n}$, $n=|V|$, is
+\[
+W_{vu} =
+\begin{cases}
+w_{uv} & \text{if } (u,v)\in E,\\
+0 & \text{otherwise,}
+\end{cases}
+\]
+oriented so that $W_{vu}$ is the weight of influence \emph{flowing into} $v$ from $u$ (the
+convention used in Section~\ref{sec:gamma}).
+
+\paragraph{Bitemporality.} Every node and edge records two independent time axes:
+\emph{event time} / valid time $t_{\text{valid}}$ (when the fact was true in the world, e.g.\ a
+news article's publication date) and \emph{transaction time} $t_{\text{txn}}$ (when the fact entered
+the store). This lets the engine reconstruct ``what did we know, and what was true, as of date $t$''
+--- a prerequisite for honest backtesting (Section~\ref{sec:validation}) and for audit.
+
+\paragraph{Provenance (PROV-O).} Provenance is grounded in the W3C PROV-O ontology. Every fact is an
+\textsf{Entity} that \textsf{wasGeneratedBy} an \textsf{Activity} (here, a specific extraction run,
+recorded as \texttt{gliner-ner} or \texttt{gliner-relation}) \textsf{wasAttributedTo} an
+\textsf{Agent} / source, with timestamps. Concretely each node and edge stores its \texttt{source}
+(the article URL), its generating \texttt{activity}, the \texttt{confidence}, and the times above.
+Because of this, any $\gamma$ output can be unwound to the exact source documents that produced the
+underlying edges --- the basis of the per-output explainability claimed in
+Section~\ref{sec:regulatory}.
+
+\paragraph{Current scale.} As of 24 June 2026, the live graph holds approximately
+\textbf{20{,}998 entities} and \textbf{26{,}261 relation edges}; approximately \textbf{20{,}998}
+entities carry a name embedding and \textbf{17{,}749} carry a behavioural fingerprint (the
+fingerprint daemon trails the firehose and catches up incrementally). These are live-queried counts
+and grow continuously as the firehose runs.
+
+% ============================================================
+\section{The Causal / $\gamma$ Layer}
+\label{sec:gamma}
+% ============================================================
+
+This is the heart of the system. The question $\gamma$ answers is: \emph{if a shock occurs at one
+entity, how much of it reaches each other entity, and along which path?} We present the bounded v0
+that is running today, then the principled dynamic-process target.
+
+\subsection{v0: bounded influence propagation \BUILT}
+
+\paragraph{Construction.} Inject a scalar shock $s_0>0$ at a seed entity, encoded as a vector
+$\mathbf{s}\in\R^{n}$ supported on the seed. Influence rides the directed, confidence-weighted edges
+with a per-hop decay $\beta\in(0,1)$. The influence reaching all nodes after up to $K$ hops is the
+truncated Neumann / Katz series
+\begin{equation}
+\boldsymbol{\gamma} \;=\; \sum_{k=1}^{K} (\beta W)^{k}\,\mathbf{s},
+\qquad
+\gamma_v = \bigl[\boldsymbol{\gamma}\bigr]_v ,
+\label{eq:gamma-v0}
+\end{equation}
+where $\gamma_v$ is the total influence accumulated at node $v$. Each term $(\beta W)^k\mathbf s$ is
+the contribution of length-$k$ paths; the factor $\beta^k$ attenuates longer paths so that distant,
+weakly-connected nodes do not dominate. The running implementation computes
+Eq.~\eqref{eq:gamma-v0} by $K$ rounds of sparse propagation (default $K=3$, $\beta=0.6$) rather than
+by forming matrix powers, and it records, for each node, the single strongest incoming
+contribution. Tracing those back from a target yields the \textbf{strongest contributing path} ---
+the provenance-traceable ``why'' behind that node's score.
+
+\paragraph{Stability.} The infinite series underlying Eq.~\eqref{eq:gamma-v0} is what we must keep
+bounded.
+
+\begin{theorem}[Bounded ripple]
+\label{thm:stability}
+Let $\rho(\cdot)$ denote spectral radius. The Neumann series
+$\sum_{k=0}^{\infty}(\beta W)^k$ converges (to $(I-\beta W)^{-1}$) if and only if
+$\rho(\beta W) = \beta\,\rho(W) < 1$. Hence choosing
+\[
+\beta < \frac{1}{\rho(W)}
+\]
+guarantees a finite, non-explosive total influence
+$\boldsymbol{\gamma}_\infty = \bigl[(I-\beta W)^{-1}-I\bigr]\mathbf{s}$, with the truncation
+\eqref{eq:gamma-v0} bounded by it term-for-term.
+\end{theorem}
+
+\begin{proof}
+A matrix power series $\sum_{k\ge 0} M^k$ converges iff $\rho(M)<1$, in which case the limit is
+$(I-M)^{-1}$ (standard; the eigenvalues of $\sum_{k=0}^{K}M^k$ are
+$\sum_{k=0}^{K}\lambda_i^k\to (1-\lambda_i)^{-1}$ when $|\lambda_i|<1$, and diverge otherwise).
+Take $M=\beta W$. Since $\rho(\beta W)=\beta\,\rho(W)$ for $\beta\ge 0$, the condition is
+$\beta\,\rho(W)<1$, i.e.\ $\beta<1/\rho(W)$. Each truncated partial sum is dominated entrywise (for
+$W\ge 0$, $\mathbf s\ge 0$) by the limit, giving the stated bound.
+\end{proof}
+
+Theorem~\ref{thm:stability} is the rigorous answer to the executive's question ``does the ripple
+blow up or die?'': below the threshold $1/\rho(W)$ it provably dies out.
+
+\paragraph{v0 honesty.} The v0 edges are directional and confidence-weighted but \emph{not yet
+causally oriented} (a supplier edge encodes direction and confidence, not a tested causal effect).
+Entities are collapsed by canonical (lower-cased) name at compute time only --- a non-destructive
+shim so that id-duplicates such as \texttt{company::tsmc} and \texttt{organization::tsmc} do not
+fragment the ripple; the stored nodes are untouched. Real entity resolution (by embedding vicinity,
+Section~\ref{sec:unification}) and causal orientation are \DESIGNED\ layers. So v0 is best read as a
+\emph{bounded, traceable influence score on a directed evidence graph} --- a faithful scaffold for,
+but not yet, the causal target below.
+
+\subsection{Principled target: Dynamic Hawkes processes \DESIGNED}
+
+The principled formulation replaces the static ripple with a \textbf{self-exciting point process}
+whose events are economic shocks and whose intensity is modulated by a learned latent state. We
+follow the Dynamic Hawkes Process (DHP) of Okawa et al.\ (KDD 2021).
+
+\paragraph{Conditional intensity.} For entity $i$, the instantaneous event rate at time $t$,
+conditioned on the history $\mathcal{H}_t$ of all past events $\{(t_k, \text{type})\}_{t_k<t}$, is
+\begin{equation}
+\lambda_i(t) \;=\; \mu_i \;+\; \sum_{j}\ \sum_{t_k < t}\ \varphi_{ij}(t-t_k),
+\label{eq:hawkes}
+\end{equation}
+where $\mu_i\ge 0$ is the baseline (exogenous) rate at $i$, and $\varphi_{ij}(\tau)\ge 0$ is the
+triggering kernel quantifying how an event at $j$ excites future events at $i$ after delay $\tau$. A
+standard parametrisation factorises the kernel into a magnitude and an exponential decay,
+\begin{equation}
+\varphi_{ij}(\tau) = \alpha_{ij}\,\kappa(\tau),
+\qquad \kappa(\tau)=e^{-\delta\tau}\ (\tau\ge 0),
+\label{eq:kernel}
+\end{equation}
+with excitation weights $\alpha_{ij}\ge 0$ and decay rate $\delta>0$.
+
+\paragraph{Branching matrix and stability.} Define the branching matrix $G$ by integrating the
+kernel,
+\[
+G_{ij} = \int_{0}^{\infty}\varphi_{ij}(\tau)\,\mathrm{d}\tau
+       = \alpha_{ij}\int_{0}^{\infty} e^{-\delta\tau}\,\mathrm{d}\tau
+       = \frac{\alpha_{ij}}{\delta},
+\]
+so $G_{ij}$ is the expected number of direct ``offspring'' events at $i$ triggered by one event at
+$j$. The process is stationary and non-explosive if and only if the \textbf{branching ratio}
+\begin{equation}
+\eta \;=\; \rho(G) \;<\; 1,
+\label{eq:branching}
+\end{equation}
+the spectral radius of $G$. This is the dynamic-process analogue of Theorem~\ref{thm:stability}:
+$\eta<1$ is again the precise condition under which the cascade of events is self-limiting rather
+than runaway. Note the structural parallel between the static operator $\beta W$ and the branching
+matrix $G$ --- both are non-negative influence operators whose spectral radius governs stability.
+
+\paragraph{The dynamic advance: latent-state modulation.} The defining feature of the DHP, and the
+reason it is the right target here, is that the kernel parameters are \emph{not} static. They are
+modulated by a time-evolving latent state $z(t)$ produced by a learned neural mixture:
+\begin{equation}
+\varphi_{ij}\bigl(\tau\,;\,z(t)\bigr),\qquad z(t)\in\R^{d}.
+\label{eq:modulation}
+\end{equation}
+The same excitation between two firms can be strong in one economic regime and negligible in
+another, and $z(t)$ captures that regime. \emph{This latent state $z(t)$ is exactly what the
+joint-embedding (JEPA-style) unification layer of Section~\ref{sec:unification} supplies}: the
+unified embedding that fuses news, economic series, and registry context is the natural carrier of
+the regime signal that modulates the kernel.
+
+\paragraph{$\gamma$ as anticipation.} Under the dynamic model the lead-generation score for a
+target $b$ becomes the model's \emph{predicted future event intensity}, the expected arrival of
+relevant economic events at $b$ over a forward window $[t, t+\Delta]$:
+\begin{equation}
+\gamma_b \;=\; \E\!\left[\ \int_{t}^{t+\Delta} \lambda_b(\sigma)\,\mathrm{d}\sigma \ \Big|\ \mathcal{H}_t\ \right].
+\label{eq:gamma-hawkes}
+\end{equation}
+Where v0 measures influence that has \emph{reached} a node, Eq.~\eqref{eq:gamma-hawkes} estimates
+influence that is \emph{about to} reach it: $\gamma$ becomes genuine anticipation. The ``why''
+remains traceable, now as the chain of historical events $(t_k,j)$ in Eq.~\eqref{eq:hawkes} that
+contribute most to $\lambda_b$. We state plainly that the dynamic model and its latent modulation
+require training on event-timestamped data; it is \DESIGNED.
+
+% ============================================================
+\section{Layer 4 --- The GNN Compressor}
+\label{sec:gnn}
+% ============================================================
+
+\DESIGNED. To give each node a representation that summarises its \emph{neighbourhood} (and how that
+neighbourhood responds to a perturbation), a temporal-neighbourhood graph neural network (GNN)
+compresses a node's surroundings into a single vector $z_i\in\R^{d}$ via message passing. With
+node features $h_i^{(0)}=z_i$ (the unified embedding of Section~\ref{sec:unification}), each layer
+$\ell$ aggregates neighbour messages:
+\[
+h_i^{(\ell+1)} = \sigma\!\Bigl(\,W_{\text{self}}^{(\ell)} h_i^{(\ell)}
+   \;+\; \textstyle\sum_{u\in\mathcal{N}(i)} w_{iu}\, W_{\text{nbr}}^{(\ell)} h_u^{(\ell)}\Bigr),
+\]
+where $\mathcal{N}(i)$ are the in-neighbours of $i$, $w_{iu}$ the edge confidences,
+$W_{\text{self}}^{(\ell)},W_{\text{nbr}}^{(\ell)}$ learned weight matrices, and $\sigma$ a
+nonlinearity. The final $z_i=h_i^{(L)}$ supports two heads:
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.2em]
+\item \textbf{Link prediction:} the probability that two entities are (or will be) related is
+\[
+p(i\sim j) = \sigma\!\bigl(\,z_i^{\top} z_j\,\bigr),\qquad \sigma(x)=\tfrac{1}{1+e^{-x}},
+\]
+trained against observed edges (positives) and sampled non-edges (negatives). This both densifies
+the graph where extraction is sparse and supplies the structural prior the $\gamma$ propagation runs
+over.
+\item \textbf{$\gamma$ readout:} a small head maps the (perturbed) neighbourhood embedding to the
+forward score, $\gamma_v = \text{readout}(z_v)$, learned to approximate the dynamic intensity of
+Eq.~\eqref{eq:gamma-hawkes}.
+\end{itemize}
+The GNN is the bridge between the geometry (embeddings) and the dynamics (Hawkes / $\gamma$); it is
+specified here but not yet trained or deployed.
+
+% ============================================================
+\section{Lead-Generation Output and Validation}
+\label{sec:validation}
+% ============================================================
+
+\subsection{Ranking}
+
+The deliverable is a ranked prospect list. Let $\mathcal{B}\subseteq V$ be the local-business target
+universe drawn from the company registry, and let $\{ \mathbf s^{(e)} \}$ be the current set of shock
+seeds (active news / economic events). For each candidate firm $b\in\mathcal{B}$,
+\[
+\gamma_b \;=\; \sum_{e} \gamma_b\bigl(\mathbf s^{(e)}\bigr),
+\]
+the total incoming causal influence from all current shocks. The engine returns the top-$N$ firms,
+\[
+\mathrm{Top}_N \;=\; \argmax_{B'\subseteq\mathcal{B},\,|B'|=N}\ \sum_{b\in B'}\gamma_b
+\;=\; \text{the $N$ firms of largest } \gamma_b,
+\]
+each accompanied by its strongest contributing path and the PROV-O provenance of the edges on that
+path --- the literal ``why call them.'' For a loan officer the message is concrete: \emph{a high
+$\gamma_b$ means the engine detected an economic ripple passing through this firm's cluster, and its
+structural position makes it a prime target now.}
+
+\subsection{Validation methodology (no invented numbers)}
+
+We report \emph{no} performance figures in this document, by design. The proposed evaluation, gated
+on access to the bank's historical data, is a \textbf{backtest} exploiting the bitemporal store
+(Section~5): reconstruct the graph and the shock set as they stood at past dates $t$, compute
+$\gamma_b$ for the registry universe as of $t$, and compare the resulting ranking against the bank's
+\emph{actual} subsequent customer-acquisition and loan-uptake outcomes over the following window.
+
+Standard ranking and detection metrics would then quantify performance against the bank's current
+targeting baseline:
+\begin{itemize}[leftmargin=1.4em,itemsep=0.15em]
+\item \textbf{Lift} --- the ratio of conversion rate among the top-$N$ $\gamma$ ranked firms to the
+base conversion rate, $\mathrm{Lift}@N = \dfrac{\text{conv. rate in Top}_N}{\text{overall conv. rate}}$.
+\item \textbf{Hits@K} --- the fraction of firms that actually converted that appear in the top-$K$.
+\item \textbf{AUC} --- area under the ROC curve for $\gamma_b$ as a score discriminating converters
+from non-converters.
+\end{itemize}
+The honest claim we make today is \emph{methodological}: this is how the engine would be validated,
+and the bitemporal design is precisely what makes the backtest leakage-free (it can only ``see''
+what was knowable as of $t$). We deliberately attach no numbers until the backtest has been run on
+the bank's data.
+
+% ============================================================
+\section{Regulatory and Governance Framing}
+\label{sec:regulatory}
+% ============================================================
+
+\paragraph{Prospecting, not credit.} $\gamma$ is a \textbf{prospecting / marketing signal} that
+ranks \emph{whom to contact}. It is explicitly \emph{not} an automated credit or
+creditworthiness decision and does not set terms, limits, or approvals. This placement matters:
+\begin{itemize}[leftmargin=1.4em,itemsep=0.15em]
+\item \textbf{BaFin / MaRisk.} Because $\gamma$ does not produce a credit decision or a rating used
+in a credit decision, it sits outside the supervisory scrutiny that applies to internal credit-risk
+models under MaRisk. A human loan officer conducts all subsequent assessment under the bank's
+existing, governed process.
+\item \textbf{GDPR Art.\ 22.} Art.\ 22 restricts decisions producing legal or similarly significant
+effects taken \emph{solely} by automated means. A ranked call-list reviewed and acted on by a loan
+officer is a human-in-the-loop prospecting aid, outside the Art.\ 22 prohibition. Personal data is
+handled under GDPR and the German BDSG, with lawful basis, data minimisation, and retention limits;
+the target universe is primarily \emph{firms}, and personal data is processed only where necessary
+and lawful.
+\end{itemize}
+
+\paragraph{Explainability by construction.} Every $\gamma_b$ unwinds to the strongest contributing
+path and, through PROV-O, to the exact source documents and extraction activities behind each edge
+on that path. The system therefore offers per-output explainability natively, rather than as a
+post-hoc approximation --- a strong position under both supervisory expectations and the GDPR's
+transparency principles.
+
+% ============================================================
+\section{Differentiation versus Palantir}
+% ============================================================
+
+Palantir's centre of gravity is \emph{data integration, ontology, governance, and operational
+action on the present}: unifying an organisation's data into a managed ontology and driving
+write-back actions against the current state. Ash Nazg shares the ontology, embeddings, and graph
+machinery --- but those are \emph{supporting machinery}. Its moat is the \textbf{causal /
+anticipatory layer}: turning lagging signals into a \emph{forward}, causally-grounded,
+provenance-traceable score. The causal layer is the product; the rest is infrastructure that serves
+it.
+
+This distinction is not cosmetic. Network centrality (PageRank, betweenness, and the like) is a
+\emph{structural} statistic of the present graph, and there is a well-established methodological
+warning that it is a poor substitute for causal inference: a node can be central without being
+\emph{causally} influential, and acting on centrality can mislead (Dablander \& Hinne, 2019). Ash
+Nazg's $\gamma$ is built to estimate \emph{causal propagation and anticipated future intensity}
+(Eqs.~\eqref{eq:gamma-v0} and~\eqref{eq:gamma-hawkes}), not centrality --- which is exactly the gap
+that warning identifies, and the reason the causal layer, not the ontology, is the differentiator.
+
+% ============================================================
+\section{Honest Status and Roadmap}
+% ============================================================
+
+Table~\ref{tab:status} summarises what is running today versus what is specified.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}p{6.4cm}cp{5.4cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Status} & \textbf{Note} \\
+\midrule
+L1 news ingestion (GDELT firehose daemon) & \BUILT & $\sim$150 articles/15-min slot, continuous \\
+L1 German/EU econ + registry + bank data & \DESIGNED & sources identified; not yet wired \\
+L2 GLiNER extraction + grounding gate & \BUILT & in-process NER+RE, $\tau=0.60$ \\
+L3 bitemporal, weighted graph + PROV-O & \BUILT & $\sim$21k nodes, $\sim$26k edges (live) \\
+Name embeddings (Qwen3, $D{=}2560$) & \BUILT & $\sim$21k entities embedded \\
+Behavioural fingerprints & \BUILT & $\sim$17.7k entities fingerprinted \\
+HNSW ANN + cosine vicinity resolution & \BUILT & non-destructive \\
+$\gamma$ v0 (bounded Katz/Neumann propagation) & \BUILT & stability via $\beta\rho(W)<1$ \\
+Causal orientation of edges & \DESIGNED & v0 edges directional, not causal \\
+Multimodal latent unification (encoders + JEPA align) & \DESIGNED & requires training \\
+SSM/Mamba economic-time-series encoder & \DESIGNED & requires training \\
+Dynamic Hawkes $\gamma$ (latent-modulated) & \DESIGNED & requires event-timestamped training \\
+GNN compressor (link pred.\ + $\gamma$ readout) & \DESIGNED & requires training \\
+\bottomrule
+\end{tabular}
+\caption{Built-versus-designed status. ``Built'' = running today; ``Designed'' = specified, not yet
+trained/deployed.}
+\label{tab:status}
+\end{table}
+
+\paragraph{The time-depth gate.} Forward prediction (the dynamic Hawkes $\gamma$) is honestly gated
+on \emph{temporal depth of observation}. A self-exciting model is only as good as the event history
+it has seen; the always-on firehose is accumulating that history now, but credible anticipation
+requires a sufficient observation window before the dynamic model can be fit and trusted. Until then,
+v0 provides a bounded, traceable \emph{present-influence} score.
+
+\paragraph{Proposed pilot.} The recommended first step with the bank is a scoped pilot: (1) attach
+the German/Hessian news and registry sources to the existing core to instantiate the local
+target universe; (2) run the bitemporal backtest of Section~\ref{sec:validation} against the bank's
+historical acquisition outcomes to establish lift/AUC on real data; (3) on the strength of that
+evidence, train the unification encoders and the dynamic $\gamma$ model to move from
+present-influence to anticipation. Each stage produces an auditable artefact before the next is
+funded.
+
+% ============================================================
+\section*{References}
+\addcontentsline{toc}{section}{References}
+% ============================================================
+\begin{enumerate}[label={[\arabic*]},leftmargin=2.2em,itemsep=0.25em]
+\item M.~Okawa, T.~Iwata, Y.~Tanaka, H.~Toda, T.~Kurashima, H.~Kashima.
+``Dynamic Hawkes Processes for Discovering Time-evolving Communities' States behind Diffusion
+Processes.'' \emph{Proc.\ 27th ACM SIGKDD Conf.\ (KDD)}, 2021. arXiv:2105.11152.
+\item M.~Assran et al. ``Self-Supervised Learning from Images with a Joint-Embedding Predictive
+Architecture (I-JEPA).'' \emph{CVPR}, 2023. arXiv:2301.08243.
+\item M.~Assran et al. ``V-JEPA\,2: Self-Supervised Video Models'' (joint-embedding predictive
+architectures for video). 2024--2025. arXiv:2506.09985.
+\item R.~Balestriero et al. ``LeJEPA: Provable and Scalable Self-Supervised Learning Without the
+Heuristics.'' 2025. arXiv:2511.08544.
+\item W3C. ``PROV-O: The PROV Ontology.'' W3C Recommendation, 30 April 2013.
+\url{https://www.w3.org/TR/prov-o/}.
+\item F.~Dablander, M.~Hinne. ``Node centrality measures are a poor substitute for causal
+inference.'' \emph{Scientific Reports}, 9:6846, 2019.
+\item A.~Gu, T.~Dao. ``Mamba: Linear-Time Sequence Modeling with Selective State Spaces.'' 2023.
+arXiv:2312.00752.
+\end{enumerate}
+
+\end{document}

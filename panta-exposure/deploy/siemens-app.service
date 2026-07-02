@@ -1,0 +1,19 @@
+[Unit]
+Description=Siemens Discovery (Next.js) — Market & Customer Discovery demo
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/siemens-discovery
+# Next loads .env.local from WorkingDirectory at runtime:
+#   GEMINI_API_KEY (server-side only), REQUIRE_ACCESS_CODE=1, ADMIN_TOKEN, DATA_DIR
+# Run the built next server directly (no pnpm/corepack needed at runtime). Bind to localhost;
+# Caddy is the only thing that reverse-proxies to it — never exposed publicly.
+ExecStart=/opt/siemens-discovery/node_modules/.bin/next start -H 127.0.0.1 -p 8130
+Restart=on-failure
+RestartSec=3
+Environment=NODE_ENV=production
+Environment=DATA_DIR=/opt/siemens-discovery
+
+[Install]
+WantedBy=multi-user.target

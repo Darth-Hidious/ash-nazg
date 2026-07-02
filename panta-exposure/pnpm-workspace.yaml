@@ -1,0 +1,5 @@
+# pnpm v10+ blocks dependency build scripts by default and errors (ERR_PNPM_IGNORED_BUILDS)
+# unless you explicitly decide. sharp + unrs-resolver ship prebuilt binaries, so allow them.
+onlyBuiltDependencies:
+  - sharp
+  - unrs-resolver

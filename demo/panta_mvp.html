@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Constituent Exposure Engine — preview for PANTA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper: oklch(0.982 0.008 85);
+  --paper-2: oklch(0.962 0.011 84);
+  --card: oklch(0.995 0.006 86);
+  --ink: oklch(0.255 0.016 65);
+  --ink-soft: oklch(0.46 0.016 65);
+  --ink-faint: oklch(0.62 0.013 70);
+  --line: oklch(0.88 0.012 80);
+  --line-soft: oklch(0.925 0.01 82);
+  --accent: oklch(0.47 0.066 195);
+  --accent-deep: oklch(0.38 0.06 196);
+  --neg: oklch(0.54 0.142 28);
+  --neg-soft: oklch(0.93 0.045 30);
+  --pos: oklch(0.52 0.095 150);
+  --pos-soft: oklch(0.93 0.04 150);
+  --shadow: 0 1px 2px oklch(0.4 0.02 70 / 0.06), 0 8px 24px oklch(0.4 0.02 70 / 0.05);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:"Archivo",sans-serif; font-size:15px; line-height:1.5;
+  font-feature-settings:"tnum" 1,"cv01" 1;
+  padding:clamp(1rem,3vw,2.5rem);
+}
+.wrap{max-width:1180px;margin:0 auto}
+.topline{height:3px;background:var(--accent);width:64px;margin-bottom:1.4rem;border-radius:2px}
+
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:2rem;flex-wrap:wrap;margin-bottom:2.2rem}
+.brand h1{
+  font-family:"Fraunces",serif; font-weight:500; font-size:clamp(1.5rem,3.4vw,2.15rem);
+  letter-spacing:-0.01em; line-height:1.05;
+}
+.brand .tag{font-family:"Fraunces",serif;font-style:italic;color:var(--ink-soft);font-size:1.02rem;margin-top:.35rem}
+.brand .sub{color:var(--ink-faint);font-size:.82rem;margin-top:.55rem;letter-spacing:.02em;text-transform:uppercase;font-weight:600}
+.forwhom{text-align:right;font-size:.84rem;color:var(--ink-soft);line-height:1.6}
+.forwhom b{color:var(--ink);font-weight:600}
+
+.layout{display:grid;grid-template-columns:minmax(220px,265px) 1fr;gap:clamp(1.2rem,2.6vw,2.4rem);align-items:start}
+@media(max-width:780px){.layout{grid-template-columns:1fr}}
+
+/* scenario rail */
+.rail h2,.panel h2{font-size:.74rem;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-faint);font-weight:700;margin-bottom:.9rem}
+.scn{
+  width:100%;text-align:left;background:var(--card);border:1px solid var(--line);
+  border-radius:11px;padding:.85rem .9rem;margin-bottom:.7rem;cursor:pointer;
+  transition:border-color .25s,box-shadow .25s,transform .25s;display:block;
+}
+.scn:hover{border-color:var(--accent)}
+.scn[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--shadow);transform:translateY(-1px)}
+.scn .st{font-weight:600;font-size:.93rem;line-height:1.25;color:var(--ink);margin-bottom:.5rem}
+.scn .meta{display:flex;align-items:center;gap:.5rem}
+.prob{font-family:"Fraunces",serif;font-weight:600;font-size:1.05rem;color:var(--accent-deep);font-variant-numeric:tabular-nums}
+.prob-l{font-size:.7rem;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;line-height:1.1}
+
+/* main panel */
+.event-head{margin-bottom:1.5rem}
+.event-head .q{font-family:"Fraunces",serif;font-size:clamp(1.15rem,2.3vw,1.5rem);font-weight:500;line-height:1.2;letter-spacing:-0.01em}
+.event-head .src{color:var(--ink-faint);font-size:.8rem;margin-top:.45rem}
+.event-head .src a{color:var(--accent-deep);text-decoration:none;border-bottom:1px solid var(--line)}
+
+/* index drift readout */
+.readout{
+  display:flex;gap:1.6rem;align-items:baseline;flex-wrap:wrap;
+  padding:1.05rem 1.2rem;background:var(--paper-2);border:1px solid var(--line-soft);
+  border-radius:13px;margin-bottom:1.6rem;
+}
+.readout .big{font-family:"Fraunces",serif;font-size:clamp(1.9rem,4vw,2.6rem);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-0.02em;line-height:1}
+.readout .rl{font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-faint);font-weight:700;margin-bottom:.3rem}
+.readout .note{font-size:.8rem;color:var(--ink-soft);max-width:30ch;line-height:1.45}
+
+/* propagation strip */
+.panel{margin-bottom:1.9rem}
+.chain{display:flex;gap:.55rem;overflow-x:auto;padding-bottom:.4rem}
+.hop{
+  flex:0 0 auto;min-width:138px;background:var(--card);border:1px solid var(--line);
+  border-radius:10px;padding:.7rem .75rem;position:relative;
+}
+.hop:not(:last-child)::after{content:"";position:absolute;right:-.55rem;top:50%;width:.55rem;height:1px;background:var(--line)}
+.hop .hs{font-size:.82rem;font-weight:600;display:flex;align-items:center;gap:.35rem;line-height:1.15}
+.hop .arr{font-size:.95rem;line-height:1}
+.hop.neg .arr{color:var(--neg)} .hop.pos .arr{color:var(--pos)}
+.hop .bar{height:5px;border-radius:3px;margin:.55rem 0 .4rem;background:var(--line-soft);overflow:hidden}
+.hop .bar i{display:block;height:100%;border-radius:3px}
+.hop.neg .bar i{background:var(--neg)} .hop.pos .bar i{background:var(--pos)}
+.hop .lag{font-size:.7rem;color:var(--ink-faint);font-weight:600}
+.hop .why{font-size:.73rem;color:var(--ink-soft);line-height:1.35;margin-top:.4rem}
+
+/* exposure table */
+table{width:100%;border-collapse:collapse}
+thead th{font-size:.71rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-faint);font-weight:700;text-align:left;padding:.5rem .5rem .55rem;border-bottom:1px solid var(--line)}
+thead th.num{text-align:right}
+tbody td{padding:.62rem .5rem;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.cname{font-weight:600;font-size:.95rem}
+.cmeta{font-size:.73rem;color:var(--ink-faint)}
+.wt{font-variant-numeric:tabular-nums;color:var(--ink-soft);font-size:.86rem;text-align:right;white-space:nowrap}
+.lagcell{font-variant-numeric:tabular-nums;font-size:.85rem;color:var(--ink-soft);white-space:nowrap}
+
+/* diverging bar */
+.dv{position:relative;height:26px;min-width:160px}
+.dv .spine{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--line)}
+.dv .fill{position:absolute;top:5px;height:16px;border-radius:3px;transition:width .55s cubic-bezier(.16,1,.3,1)}
+.dv .fill.neg{background:var(--neg);right:50%}
+.dv .fill.pos{background:var(--pos);left:50%}
+.dv .val{position:absolute;top:3px;font-size:.82rem;font-weight:600;font-variant-numeric:tabular-nums}
+.dv .val.neg{right:calc(50% + 6px);color:var(--neg)}
+.dv .val.pos{left:calc(50% + 6px);color:var(--pos)}
+
+.expand{background:none;border:0;cursor:pointer;color:var(--ink-faint);font-size:.8rem;padding:.2rem .35rem;border-radius:5px;font-family:inherit}
+.expand:hover{color:var(--accent-deep);background:var(--paper-2)}
+.why-row td{padding:0 .5rem;border:0}
+.why-grid{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.16,1,.3,1)}
+.why-row.open .why-grid{grid-template-rows:1fr}
+.why-inner{overflow:hidden}
+.why-list{padding:.4rem 0 .9rem;display:flex;flex-direction:column;gap:.4rem}
+.why-item{display:flex;gap:.6rem;align-items:baseline;font-size:.82rem;color:var(--ink-soft)}
+.why-item .chan{font-weight:600;color:var(--ink);min-width:120px}
+.why-item .ci{font-variant-numeric:tabular-nums;min-width:54px;font-weight:600}
+.why-item .ci.neg{color:var(--neg)} .why-item .ci.pos{color:var(--pos)}
+
+/* row reveal */
+tbody tr.crow{opacity:0;transform:translateY(6px);animation:rise .5s cubic-bezier(.16,1,.3,1) forwards}
+.hop{opacity:0;transform:translateY(6px);animation:rise .5s cubic-bezier(.16,1,.3,1) forwards}
+@keyframes rise{to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}tbody tr.crow,.hop{opacity:1;transform:none}}
+
+footer{margin-top:2.4rem;padding-top:1.3rem;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:1.4rem}
+@media(max-width:640px){footer{grid-template-columns:1fr}}
+footer h3{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-faint);font-weight:700;margin-bottom:.5rem}
+footer p{font-size:.83rem;color:var(--ink-soft);line-height:1.55}
+footer code{font-family:"Fraunces",serif;font-style:italic;color:var(--accent-deep);font-size:.92rem}
+.disc{margin-top:1.3rem;font-size:.78rem;color:var(--ink-faint);line-height:1.5;background:var(--paper-2);border-left:2px solid var(--accent);padding:.7rem .9rem;border-radius:0 8px 8px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topline"></div>
+  <header>
+    <div class="brand">
+      <h1>Constituent&nbsp;Exposure&nbsp;Engine</h1>
+      <div class="tag">how a single event ripples through an index to the names that actually carry the risk</div>
+      <div class="sub">working preview &middot; StartMiUp · AI for Mittelhessen</div>
+    </div>
+    <div class="forwhom">
+      prepared for <b>PANTA</b><br>Shaun Buhre<br><span style="color:var(--ink-faint)">sample index · illustrative scenarios</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="rail">
+      <h2>Shock scenario</h2>
+      <div id="scnList"></div>
+      <div class="disc" style="margin-top:1.1rem">
+        Probabilities are market-priced (prediction-market style). Pick a scenario to propagate it through the index.
+      </div>
+    </aside>
+
+    <main>
+      <div class="event-head">
+        <div class="q" id="evQ"></div>
+        <div class="src" id="evSrc"></div>
+      </div>
+
+      <div class="readout">
+        <div>
+          <div class="rl">Net index exposure</div>
+          <div class="big" id="driftVal"></div>
+        </div>
+        <div>
+          <div class="rl">Reading</div>
+          <div class="note" id="driftNote"></div>
+        </div>
+      </div>
+
+      <section class="panel">
+        <h2>Propagation path &mdash; event → sectors</h2>
+        <div class="chain" id="chain"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Constituent exposure &mdash; ranked</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Constituent</th>
+              <th class="num">Index wt.</th>
+              <th style="width:36%">Expected exposure</th>
+              <th>First effect</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+
+      <footer>
+        <div>
+          <h3>How the number is built</h3>
+          <p>For each constituent: <code>exposure = P(event) × Σ (sector effect × constituent's exposure to that sector)</code>. Winners and losers separate by sign — an energy spike lifts producers and squeezes manufacturers from the <em>same</em> event. The index figure is the weight-weighted sum.</p>
+        </div>
+        <div>
+          <h3>What is real vs. illustrative</h3>
+          <p>The <b>mechanism is live</b> — signed, lagged propagation across a mapped graph, every step traceable to source. The <b>magnitudes here are priors</b>, not calibrated returns; on your real index they are fitted to observed outcomes. Runs entirely on-premises. No false precision: figures are relative exposure scores, not return forecasts.</p>
+        </div>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<script>
+const SECTORS = {
+  semis:"Semiconductors", electronics:"Consumer electronics", auto:"Automakers",
+  industrials:"Industrials", energy_prod:"Energy producers", energy_cons:"Energy-intensive mfg",
+  shipping:"Shipping / freight", financials:"Financials", equities:"Broad market"
+};
+// constituent exposure (0..1) per sector + illustrative index weight (%)
+const INDEX = [
+  {n:"ASML",          s:"Lithography / semis", w:12, e:{semis:1.0, equities:0.6}},
+  {n:"TSMC",          s:"Foundry / semis",     w:11, e:{semis:1.0, shipping:0.1, equities:0.6}},
+  {n:"NVIDIA",        s:"Semis / AI compute",  w:13, e:{semis:0.9, electronics:0.2, equities:0.8}},
+  {n:"Infineon",      s:"Auto / power semis",  w:5,  e:{semis:0.8, auto:0.4, equities:0.6}},
+  {n:"Apple",         s:"Consumer electronics",w:12, e:{electronics:1.0, semis:0.4, shipping:0.2, equities:0.7}},
+  {n:"Samsung Elec.", s:"Electronics / memory",w:8,  e:{electronics:0.8, semis:0.6, equities:0.6}},
+  {n:"Volkswagen",    s:"Automaker",           w:5,  e:{auto:1.0, semis:0.4, energy_cons:0.4, equities:0.6}},
+  {n:"BMW",           s:"Automaker",           w:4,  e:{auto:1.0, semis:0.4, energy_cons:0.4, equities:0.6}},
+  {n:"Bosch",         s:"Auto / industrial",   w:3,  e:{auto:0.6, industrials:0.5, semis:0.4, equities:0.5}},
+  {n:"Siemens",       s:"Industrials",         w:7,  e:{industrials:1.0, energy_cons:0.3, equities:0.6}},
+  {n:"BASF",          s:"Chemicals / materials",w:4, e:{energy_cons:1.0, auto:0.2, equities:0.6}},
+  {n:"Maersk",        s:"Container shipping",   w:3,  e:{shipping:1.0, equities:0.5}},
+  {n:"TotalEnergies", s:"Energy producer",      w:7,  e:{energy_prod:1.0, equities:0.6}},
+  {n:"Allianz",       s:"Insurance / financials",w:6, e:{financials:1.0, equities:0.9}},
+];
+const SCN = [
+  {id:"taiwan", title:"China–Taiwan conflict escalation", q:"Will China–Taiwan tensions escalate to a supply-disrupting event this year?",
+   p:0.51, src:"market-priced · prediction-market style",
+   hops:[
+     {sec:"semis",       eff:-0.90, lag:1,  why:"Taiwan fabs supply most advanced chips — availability shock"},
+     {sec:"electronics", eff:-0.80, lag:4,  why:"device makers lose component supply downstream"},
+     {sec:"shipping",    eff:+0.45, lag:2,  why:"rerouting + scarcity lift freight rates (carriers gain)"},
+     {sec:"energy_prod", eff:+0.70, lag:3,  why:"geopolitical risk premium lifts oil & gas"},
+     {sec:"energy_cons", eff:-0.50, lag:6,  why:"higher energy input costs squeeze manufacturers"},
+     {sec:"equities",    eff:-0.70, lag:1,  why:"broad risk-off across equities"},
+   ]},
+  {id:"minerals", title:"Critical-minerals export curbs", q:"Will new export curbs on gallium / tantalum-class minerals take effect?",
+   p:0.32, src:"market-priced · prediction-market style",
+   hops:[
+     {sec:"semis",       eff:-0.60, lag:3,  why:"input-material cost and availability for chips"},
+     {sec:"electronics", eff:-0.40, lag:8,  why:"component cost pass-through to devices"},
+     {sec:"auto",        eff:-0.30, lag:12, why:"power-electronics cost feeds vehicle margins"},
+     {sec:"equities",    eff:-0.20, lag:2,  why:"mild risk-off"},
+   ]},
+  {id:"gas", title:"European natural-gas price spike", q:"Will European gas prices spike materially next quarter?",
+   p:0.41, src:"market-priced · prediction-market style",
+   hops:[
+     {sec:"energy_cons", eff:-0.80, lag:2,  why:"energy-intensive manufacturing margin squeeze"},
+     {sec:"energy_prod", eff:+0.60, lag:1,  why:"producers capture higher realised prices"},
+     {sec:"industrials", eff:-0.40, lag:6,  why:"input-cost pressure on industrial output"},
+     {sec:"auto",        eff:-0.30, lag:8,  why:"supplier energy costs feed vehicle build cost"},
+     {sec:"equities",    eff:-0.30, lag:1,  why:"risk-off on growth"},
+   ]},
+  {id:"ecb", title:"ECB holds higher-for-longer", q:"Will the ECB hold policy rates above market expectations?",
+   p:0.36, src:"market-priced · prediction-market style",
+   hops:[
+     {sec:"financials",  eff:+0.40, lag:1,  why:"net-interest-margin benefit for insurers/banks"},
+     {sec:"auto",        eff:-0.30, lag:8,  why:"financing-sensitive vehicle demand softens"},
+     {sec:"industrials", eff:-0.20, lag:8,  why:"capex-sensitive demand eases"},
+     {sec:"equities",    eff:-0.40, lag:1,  why:"discount-rate drag on equities"},
+   ]},
+];
+
+let openRow = null;
+function compute(scn){
+  return INDEX.map(c=>{
+    const contribs=[];
+    scn.hops.forEach(h=>{
+      const ex=c.e[h.sec]; if(!ex) return;
+      const ci = scn.p * h.eff * ex;          // expected contribution
+      contribs.push({sec:h.sec, ci, lag:h.lag, why:h.why, ex});
+    });
+    const net = contribs.reduce((a,b)=>a+b.ci,0);
+    contribs.sort((a,b)=>Math.abs(b.ci)-Math.abs(a.ci));
+    const primaryLag = contribs.length? contribs[0].lag : null;
+    return {...c, net, contribs, primaryLag};
+  });
+}
+const fmt = v => (v>=0?"+":"−")+Math.abs(v*100).toFixed(1);
+
+function render(scn){
+  document.getElementById("evQ").textContent = scn.q;
+  document.getElementById("evSrc").innerHTML = "Source: "+scn.src+" &middot; effect priors generated by the engine, calibrated on client data";
+  // chain
+  const chain=document.getElementById("chain"); chain.innerHTML="";
+  scn.hops.forEach((h,i)=>{
+    const pos=h.eff>=0;
+    const el=document.createElement("div");
+    el.className="hop "+(pos?"pos":"neg"); el.style.animationDelay=(i*55)+"ms";
+    el.innerHTML=`<div class="hs"><span class="arr">${pos?"▴":"▾"}</span>${SECTORS[h.sec]}</div>
+      <div class="bar"><i style="width:${Math.abs(h.eff)*100}%"></i></div>
+      <div class="lag">effect ${Math.abs(h.eff).toFixed(2)} · lag ~${h.lag}w</div>
+      <div class="why">${h.why}</div>`;
+    chain.appendChild(el);
+  });
+  // rows
+  const data=compute(scn);
+  const maxAbs=Math.max(...data.map(d=>Math.abs(d.net)))||1;
+  data.sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
+  const tb=document.getElementById("rows"); tb.innerHTML=""; openRow=null;
+  data.forEach((d,i)=>{
+    const pos=d.net>=0, wpct=Math.abs(d.net)/maxAbs*48;
+    const tr=document.createElement("tr"); tr.className="crow"; tr.style.animationDelay=(i*35)+"ms";
+    tr.innerHTML=`
+      <td><div class="cname">${d.n}</div><div class="cmeta">${d.s}</div></td>
+      <td class="wt">${d.w.toFixed(0)}%</td>
+      <td><div class="dv"><div class="spine"></div>
+        <div class="fill ${pos?'pos':'neg'}" style="width:${wpct}%"></div>
+        <div class="val ${pos?'pos':'neg'}">${fmt(d.net)}</div></div></td>
+      <td class="lagcell">~${d.primaryLag}w</td>
+      <td><button class="expand" aria-expanded="false">why ▾</button></td>`;
+    const wr=document.createElement("tr"); wr.className="why-row";
+    wr.innerHTML=`<td colspan="5"><div class="why-grid"><div class="why-inner"><div class="why-list">
+      ${d.contribs.map(c=>`<div class="why-item"><span class="chan">${SECTORS[c.sec]}</span>
+        <span class="ci ${c.ci>=0?'pos':'neg'}">${fmt(c.ci)}</span>
+        <span>exposure ${c.ex.toFixed(2)} · ~${c.lag}w · ${c.why}</span></div>`).join("")}
+      </div></div></div></td>`;
+    tb.appendChild(tr); tb.appendChild(wr);
+    tr.querySelector(".expand").addEventListener("click",e=>{
+      const open=wr.classList.toggle("open");
+      e.target.setAttribute("aria-expanded",open); e.target.textContent= open?"why ▴":"why ▾";
+    });
+  });
+  // index drift
+  const drift=data.reduce((a,d)=>a+d.net*d.w/100,0);
+  const dv=document.getElementById("driftVal");
+  dv.textContent=fmt(drift); dv.style.color = drift>=0? "var(--pos)":"var(--neg)";
+  const losers=data.filter(d=>d.net<0).length, winners=data.length-losers;
+  document.getElementById("driftNote").innerHTML=
+    `Relative exposure score (not a return forecast). ${losers} names exposed negatively, ${winners} positively — `+
+    `the event creates <b>winners and losers within one index</b>.`;
+}
+
+const list=document.getElementById("scnList");
+SCN.forEach((s,i)=>{
+  const b=document.createElement("button");
+  b.className="scn"; b.setAttribute("aria-pressed", i===0?"true":"false");
+  b.innerHTML=`<div class="st">${s.title}</div><div class="meta">
+    <span class="prob">${Math.round(s.p*100)}%</span><span class="prob-l">market<br>probability</span></div>`;
+  b.addEventListener("click",()=>{
+    [...list.children].forEach(c=>c.setAttribute("aria-pressed","false"));
+    b.setAttribute("aria-pressed","true"); render(s);
+  });
+  list.appendChild(b);
+});
+render(SCN[0]);
+</script>
+</body>
+</html>
